@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>俄罗斯方块 · 无底洞</title>
+<style>
+  html,body{margin:0;padding:0;background:#000;color:#8e99ad;}
+  body{display:flex;min-height:100vh;font-family:monospace;}
+  #wrap{margin:auto;padding:12px 0;text-align:center;}
+  canvas{display:block;margin:0 auto;background:#000;image-rendering:crisp-edges;image-rendering:pixelated;}
+  #help{margin-top:12px;font-size:12px;line-height:1.9;color:#77828f;}
+  #help b{color:#d9e1f0;font-weight:normal;}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="548" height="596"></canvas>
+  <div id="help">
+    <b>← →</b> 左右移动　<b>↑</b> 顺时针旋转　<b>Z</b> 逆时针旋转　<b>↓ / 空格</b> 硬降（直接落底）　<b>P</b> 暂停　<b>M</b> 静音　<b>Enter</b> 重开
+  </div>
+</div>
+<script src="game.js"></script>
+</body>
+</html>
