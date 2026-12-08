@@ -269,11 +269,116 @@ const SFX = {
   start() { tone(523, 0.08, 'square', 0.10, 0); tone(784, 0.16, 'square', 0.10, 0.09); }
 };
 function play(name) { if (actx && SFX[name]) SFX[name](); }
+// ---------- 背景音乐：原版 SMB 地面关卡主题（Ground Theme）----------
+const NOTE_BASE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function midiOf(name) {
+  const m = /^([A-G])(#?)(\d)$/.exec(name);
+  return 12 * (parseInt(m[3], 10) + 1) + NOTE_BASE[m[1]] + (m[2] ? 1 : 0);
+}
+function freqOf(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+// 每小节 24 格：八分音符 = 3 格，四分音符 = 6 格，三连音每音 = 4 格
+// [音名, 时值（格）]；null 为休止
+// 主旋律 = 原版第一脉冲声部（方波 1），音高与时值取自 Mikhail Hogrefe 的 NES 逐音符转写
+const MUSIC_BARS = [
+  [['E5',3],['E5',3],[null,3],['E5',3],[null,3],['C5',3],['E5',6]],   // 1  经典开场
+  [['G5',6],[null,6],['G4',6],[null,6]],                              // 2
+  [['C5',6],[null,3],['G4',3],[null,6],['E4',6]],                     // 3
+  [[null,3],['A4',3],[null,3],['B4',3],[null,3],['A#4',3],['A4',6]],  // 4  含降B（A#）
+  [['G4',4],['E5',4],['G5',4],['A5',6],['F5',3],['G5',3]],            // 5  前三音为四分三连音
+  [[null,3],['E5',3],[null,3],['C5',3],['D5',3],['B4',3],[null,6]],   // 6
+  [['C5',6],[null,3],['G4',3],[null,6],['E4',6]],                     // 7  = 小节 3
+  [[null,3],['A4',3],[null,3],['B4',3],[null,3],['A#4',3],['A4',6]],  // 8  = 小节 4
+  [['G4',4],['E5',4],['G5',4],['A5',6],['F5',3],['G5',3]],            // 9  = 小节 5
+  [[null,3],['E5',3],[null,3],['C5',3],['D5',3],['B4',3],[null,6]]    // 10 = 小节 6
+];
+// 贝斯 = 原版三角波声部，同一来源
+const MUSIC_BASS_BARS = [
+  [['D3',3],['D3',3],[null,3],['D3',3],[null,3],['D3',3],['D3',6]],   // 1
+  [['G4',6],[null,6],['G3',6],[null,6]],                              // 2
+  [['G3',6],[null,3],['E3',3],[null,6],['C3',6]],                     // 3
+  [[null,3],['F3',3],[null,3],['G3',3],[null,3],['F#3',3],['F3',6]],  // 4  含降G（F#）
+  [['E3',4],['C4',4],['E4',4],['F4',6],['D4',3],['E4',3]],            // 5  前三音为四分三连音
+  [[null,3],['C4',3],[null,3],['A3',3],['B3',3],['G3',3],[null,6]],   // 6
+  [['G3',6],[null,3],['E3',3],[null,6],['C3',6]],                     // 7  = 小节 3
+  [[null,3],['F3',3],[null,3],['G3',3],[null,3],['F#3',3],['F3',6]],  // 8  = 小节 4
+  [['E3',4],['C4',4],['E4',4],['F4',6],['D4',3],['E4',3]],            // 9  = 小节 5
+  [[null,3],['C4',3],[null,3],['A3',3],['B3',3],['G3',3],[null,6]]    // 10 = 小节 6
+];
+const MUSIC_STEP = 0.05;   // 一格 0.05 秒 → 四分音符 0.3 秒 = 200 BPM
+
+const MUSIC_BY_STEP = [];
+let MUSIC_TOTAL = 0;
+(function buildMusic() {
+  let step = 0;
+  for (let b = 0; b < MUSIC_BARS.length; b++) {
+    const barStart = step;
+    for (const ev of MUSIC_BARS[b]) {
+      const n = ev[0], d = ev[1];
+      if (n) { (MUSIC_BY_STEP[step] = MUSIC_BY_STEP[step] || []).push({ midi: midiOf(n), dur: d, ch: 'lead' }); }
+      step += d;
+    }
+    if (step - barStart !== 24) { throw new Error('music bar ' + b + ' is not 24 steps'); }
+    let bstep = barStart;
+    for (const ev of MUSIC_BASS_BARS[b]) {
+      const n = ev[0], d = ev[1];
+      if (n) { (MUSIC_BY_STEP[bstep] = MUSIC_BY_STEP[bstep] || []).push({ midi: midiOf(n), dur: d, ch: 'bass' }); }
+      bstep += d;
+    }
+    if (bstep - barStart !== 24) { throw new Error('bass bar ' + b + ' is not 24 steps'); }
+  }
+  MUSIC_TOTAL = step;
+})();
+
+const M = { on: false, cur: 0, next: 0, timer: null, gain: null };
+function musicNote(type, midi, t, dur, vol) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freqOf(midi), t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(vol, t + 0.006);
+  g.gain.setValueAtTime(vol, t + Math.max(0.012, dur * 0.8));
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(M.gain);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function scheduleMusic() {
+  if (!M.on || !actx) return;
+  const horizon = actx.currentTime + 0.3;
+  let guard = 0;
+  while (M.next < horizon && guard++ < 64) {
+    const evs = MUSIC_BY_STEP[M.cur];
+    if (evs) {
+      for (let i = 0; i < evs.length; i++) {
+        const e = evs[i];
+        if (e.ch === 'lead') { musicNote('square', e.midi, M.next, e.dur * MUSIC_STEP * 0.9, 0.09); }
+        else { musicNote('triangle', e.midi, M.next, e.dur * MUSIC_STEP * 0.9, 0.16); }
+      }
+    }
+    M.next += MUSIC_STEP;
+    M.cur = (M.cur + 1) % MUSIC_TOTAL;
+  }
+}
+function startMusic() {
+  if (!actx) return;
+  if (!M.gain) {
+    M.gain = actx.createGain();
+    M.gain.gain.value = 0.55;
+    M.gain.connect(actx.destination);
+  }
+  if (M.on) return;
+  M.on = true;
+  M.cur = 0;
+  M.next = actx.currentTime + 0.08;
+  if (!M.timer) { M.timer = setInterval(scheduleMusic, 60); }
+}
+function stopMusic() { M.on = false; }
 
 window.GFX = {
   W, H, CHR, TILES, fb, opaque, bgPal, spPal,
   clearScreen, blitBG, blitSprite, blitSpritePair, drawText, drawTileAt,
   titleTable, drawNameTable, makeNameTable, applyVramBuffer, writeVram,
-  initCanvas, present, initInput, pollInput, held, edge, ensureAudio, play
+  initCanvas, present, initInput, pollInput, held, edge, ensureAudio, play,
+  startMusic, stopMusic
 };
 })();

@@ -532,7 +532,7 @@ function updatePowerUps() {
           p.prio = false;
         }
       }
-    } else {
+    } else if (p.type !== 1) {              // 原版：花长出后静止不动，只有蘑菇/1UP/星会移动
       moveObjX(p);
       imposeGravity(p, 0x3d, 3);                    // 原版：道具与敌人共用 MoveD_EnemyVertically
       const under = probe(p.x + 8, p.y + 24);        // 原版 ChkUnderEnemy：(X+8, Y+$18)
@@ -547,9 +547,17 @@ function updatePowerUps() {
     // 与玩家接触（原版 PlayerEnemyCollision：偶数帧、state>=6、玩家在屏内、道具完全在屏内）
     if (p.state >= 0x80 || p.grow >= 5) {
       if (S.sub === 8 && (S.frame & 1) === 0 && P.y < 0xd0 &&
-          p.x >= S.camX && p.x + 16 <= S.camX + 256 &&
-          boxesHit(playerBox(), [p.x + 2, p.y + 9, p.x + 14, p.y + 21])) {   // 道具包围盒 $03
-        collectPowerUp(p); powerups.splice(i, 1);
+          p.x >= S.camX && p.x + 16 <= S.camX + 256) {
+        const pb = playerBox();
+        if (boxesHit(pb, [p.x + 2, p.y + 9, p.x + 14, p.y + 21])) {   // 道具包围盒 $03
+          // 原版：玩家从下方顶到道具 —— 道具弹起并反转方向，不会被收集
+          if (s8(P.vy) < 0 && pb[1] >= p.y + 15 && p.type !== 1) {
+            p.vy = 0xfc; p.yf = 0; p.yd = 0;
+            p.xs = -p.xs; p.dir = -p.dir;
+          } else {
+            collectPowerUp(p); powerups.splice(i, 1);
+          }
+        }
       }
     }
   }
@@ -685,6 +693,7 @@ function injurePlayer() {
 function killPlayer() {
   P.xs = 0;
   P.vy = 0xfc;
+  G.stopMusic();
   G.play('death');
   setRoutine(0x0b, 1);
 }
@@ -696,7 +705,7 @@ function processFireballs() {
       fireballs.push({
         x: P.x + 4, y: P.y + (P.size === 0 ? 16 : 24),
         xs: P.facing === 1 ? 0x40 : 0xc0, xf: 0,
-        vy: 4, yf: 0, yd: 0, bounced: false, explode: 0, t: 0
+        vy: 4, yf: 0, yd: 0, explode: 0, t: 0
       });
       P.fireballTimer = 0x0a;
       G.play('fireball');
@@ -714,8 +723,8 @@ function processFireballs() {
     imposeGravity(f, 0x50, 3);
     const under = probe(f.x + 4, f.y + 8);
     if (under !== 0 && !ENEMY_NONSOLID(under)) {
-      if (s8(f.vy) < 0 || f.bounced) { f.explode = 12; G.play('fireHit'); continue; }
-      f.vy = 0xfd; f.bounced = true; f.y = f.y & 0xf8;
+      if (s8(f.vy) < 0) { f.explode = 12; G.play('fireHit'); continue; }   // 上升时撞到方块底部才爆炸
+      f.vy = 0xfd; f.y = f.y & 0xf8;      // 原版：每次落地都反弹，不限次数
     }
     const side = probe(f.x + (f.xs > 0 ? 8 : 0), f.y + 4);
     if (side !== 0 && !ENEMY_NONSOLID(side)) { f.explode = 12; G.play('fireHit'); continue; }
@@ -799,7 +808,7 @@ function playerCtrlRoutine() {
   // 掉出屏幕
   if (P.y >= 256) {
     S.scrollLock = 1;
-    if (S.sub !== 0x0b && !S.deathStarted) { S.deathStarted = true; G.play('death'); }
+    if (S.sub !== 0x0b && !S.deathStarted) { S.deathStarted = true; G.stopMusic(); G.play('death'); }
     const need = S.sub === 0x0b ? 1024 : 1536;
     if (P.y >= need) S.sub = 6;
   }
@@ -890,7 +899,11 @@ function gameRoutines() {
 }
 
 function playFrame() {
-  if (G.edge.START) { S.paused = !S.paused; G.play('pause'); }
+  if (G.edge.START) {
+    S.paused = !S.paused;
+    G.play('pause');
+    if (S.paused) { G.stopMusic(); } else if (S.sub === 8) { G.startMusic(); }
+  }
   if (S.paused) return;
   decrementTimers();
   gameRoutines();
@@ -915,10 +928,11 @@ function drawMetatile(mt, sx, sy) {
   const pal = mt >> 6;
   const t = SMB.MT[pal][mt & 0x3f];
   if (!t) return;
-  G.blitBG(sx, sy, t[0], pal);
-  G.blitBG(sx + 8, sy, t[1], pal);
-  G.blitBG(sx, sy + 8, t[2], pal);
-  G.blitBG(sx + 8, sy + 8, t[3], pal);
+  // 原版元贴图的 4 字节顺序是列优先：左上、左下、右上、右下
+  G.blitBG(sx, sy, t[0], pal);            // 左上
+  G.blitBG(sx, sy + 8, t[1], pal);        // 左下
+  G.blitBG(sx + 8, sy, t[2], pal);        // 右上
+  G.blitBG(sx + 8, sy + 8, t[3], pal);    // 右下
 }
 
 function drawPlayfield() {
@@ -1147,6 +1161,7 @@ function livesFrame() {
   S.modeTimer--;
   if (S.modeTimer <= 0 || G.edge.START) {
     S.mode = 'PLAY';
+    G.startMusic();          // 原版：关卡开始时播放地面主题
   }
 }
 
