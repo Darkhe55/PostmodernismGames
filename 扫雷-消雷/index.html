@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>扫雷 · 消雷</title>
+<style>
+:root {
+  --bg: #C0C0C0;
+  --light: #FFFFFF;
+  --dark: #808080;
+  --text: #000000;
+  --menu-hi: #000080;
+  --menu-hi-text: #FFFFFF;
+  --title-a: #000080;
+  --title-b: #1084D0;
+}
+body.mono {
+  --bg: #FFFFFF;
+  --light: #FFFFFF;
+  --dark: #000000;
+  --text: #000000;
+  --menu-hi: #000000;
+  --menu-hi-text: #FFFFFF;
+  --title-a: #000000;
+  --title-b: #000000;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: #008080;
+  color: var(--text);
+  font: 12px/1.4 "SimSun", "宋体", "Microsoft YaHei", sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  overflow: auto;
+}
+#stage { min-height: 100vh; display: flex; padding: 12px; }
+
+/* ---------- 窗口 ---------- */
+.win {
+  margin: auto;
+  background: var(--bg);
+  border: 1px solid var(--dark);
+  box-shadow: inset 1px 1px 0 var(--light), inset -1px -1px 0 var(--dark);
+  transform-origin: center center;
+}
+.titlebar {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 2px 0 3px;
+  color: #FFFFFF;
+  font-weight: bold;
+  background: linear-gradient(90deg, var(--title-a), var(--title-b));
+}
+.titlebar canvas { display: block; margin-right: 4px; image-rendering: pixelated; }
+.titlebar .tb-text { flex: 1; }
+.titlebar .tb-btns { display: flex; gap: 2px; }
+.tb-btn {
+  width: 16px;
+  height: 14px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  font: 9px/12px sans-serif;
+  text-align: center;
+  cursor: default;
+}
+.tb-btn:active { border-color: var(--dark) var(--light) var(--light) var(--dark); }
+.menubar {
+  display: flex;
+  height: 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--dark);
+}
+.menu { position: relative; }
+.menu-label { display: block; height: 19px; padding: 3px 8px 0 8px; cursor: default; white-space: nowrap; }
+.menu.open > .menu-label { background: var(--menu-hi); color: var(--menu-hi-text); }
+.submenu {
+  display: none;
+  position: absolute;
+  left: 0;
+  top: 19px;
+  min-width: 172px;
+  padding: 2px;
+  background: var(--bg);
+  border: 1px solid var(--dark);
+  box-shadow: inset 1px 1px 0 var(--light), inset -1px -1px 0 var(--dark), 2px 2px 0 rgba(0, 0, 0, .25);
+  z-index: 20;
+}
+.menu.open > .submenu { display: block; }
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 10px 0 24px;
+  white-space: nowrap;
+  cursor: default;
+}
+.item:hover { background: var(--menu-hi); color: var(--menu-hi-text); }
+.item .acc { margin-left: auto; padding-left: 28px; }
+.item .check {
+  position: absolute; left: 8px; top: 5px; width: 9px; height: 5px;
+  border-left: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.item .radio {
+  position: absolute; left: 9px; top: 6px; width: 6px; height: 6px;
+  border-radius: 50%; background: currentColor;
+}
+.sep { height: 2px; margin: 2px 2px; border-top: 1px solid var(--dark); border-bottom: 1px solid var(--light); }
+
+.client { padding: 6px; }
+
+/* ---------- 顶部面板：雷数 / 笑脸 / 计时 ---------- */
+.panel {
+  position: relative;
+  height: 37px;
+  background: var(--bg);
+  border: 2px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+}
+.panel canvas { position: absolute; top: 5px; image-rendering: pixelated; }
+#mineCount { left: 5px; }
+#timer { right: 5px; }
+#faceBtn {
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  width: 26px;
+  height: 26px;
+  margin-left: -13px;
+  background: var(--bg);
+  border: 2px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  cursor: default;
+}
+#faceBtn.down { border-color: var(--dark) var(--light) var(--light) var(--dark); }
+#faceBtn canvas { position: static; display: block; image-rendering: pixelated; }
+
+/* ---------- 雷区 ---------- */
+.field {
+  margin-top: 6px;
+  background: var(--bg);
+  border: 3px solid;
+  border-color: var(--dark) var(--light) var(--light) var(--dark);
+  line-height: 0;
+}
+#board { display: block; image-rendering: pixelated; cursor: default; }
+
+/* ---------- 对话框 ---------- */
+#dialogLayer {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, .18);
+  z-index: 50;
+}
+#dialogLayer.on { display: flex; }
+.dlg {
+  background: var(--bg);
+  border: 1px solid var(--dark);
+  box-shadow: inset 1px 1px 0 var(--light), inset -1px -1px 0 var(--dark), 3px 3px 0 rgba(0, 0, 0, .3);
+  min-width: 232px;
+  max-width: 420px;
+}
+.dlg-title {
+  display: flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 2px 0 6px;
+  color: #FFFFFF;
+  font-weight: bold;
+  background: linear-gradient(90deg, var(--title-a), var(--title-b));
+}
+.dlg-title .x {
+  margin-left: auto;
+  width: 16px;
+  height: 14px;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  font: 11px/12px sans-serif;
+  text-align: center;
+  cursor: default;
+}
+.dlg-body { padding: 14px 16px 12px; }
+.dlg-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.dlg-row label { width: 54px; }
+.dlg-row input {
+  width: 56px;
+  height: 20px;
+  padding: 1px 3px;
+  color: #000000;
+  background: #FFFFFF;
+  border: 1px solid var(--dark);
+  box-shadow: inset 1px 1px 0 var(--dark);
+  font: 12px inherit;
+}
+.dlg-text { line-height: 1.7; white-space: pre-wrap; }
+.dlg-btns { display: flex; justify-content: center; gap: 10px; margin-top: 14px; }
+.btn {
+  min-width: 74px;
+  height: 22px;
+  padding: 0 10px;
+  color: var(--text);
+  background: var(--bg);
+  border: 2px solid;
+  border-color: var(--light) var(--dark) var(--dark) var(--light);
+  font: 12px inherit;
+  cursor: default;
+}
+.btn:active { border-color: var(--dark) var(--light) var(--light) var(--dark); }
+.btn:focus { outline: 1px solid #000000; outline-offset: -4px; }
+.hero-row { display: flex; gap: 10px; margin-bottom: 6px; }
+.hero-row span:nth-child(1) { width: 46px; }
+.hero-row span:nth-child(2) { width: 62px; }
+.hero-row span:nth-child(3) { width: 120px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="win" id="win">
+    <div class="titlebar" id="titlebar">
+      <canvas id="tbIcon" width="16" height="16"></canvas>
+      <span class="tb-text">扫雷</span>
+      <span class="tb-btns">
+        <span class="tb-btn" id="tbMin" title="最小化">_</span>
+        <span class="tb-btn" id="tbClose" title="关闭">×</span>
+      </span>
+    </div>
+    <div class="menubar" id="menubar"></div>
+    <div class="client">
+      <div class="panel" id="panel">
+        <canvas id="mineCount" width="39" height="23"></canvas>
+        <div id="faceBtn" title="新游戏"><canvas id="faceCanvas" width="22" height="22"></canvas></div>
+        <canvas id="timer" width="39" height="23"></canvas>
+      </div>
+      <div class="field" id="field"><canvas id="board"></canvas></div>
+    </div>
+  </div>
+</div>
+<div id="dialogLayer"></div>
+<script src="game.js"></script>
+</body>
+</html>
