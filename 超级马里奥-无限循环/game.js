@@ -536,13 +536,21 @@ function updatePowerUps() {
       moveObjX(p);
       imposeGravity(p, 0x3d, 3);                    // 原版：道具与敌人共用 MoveD_EnemyVertically
       const under = probe(p.x + 8, p.y + 24);        // 原版 ChkUnderEnemy：(X+8, Y+$18)
-      if (under !== 0 && !ENEMY_NONSOLID(under) && s8(p.vy) >= 0) {
-        p.y = (p.y & 0xf0) | 8;                      // 原版 EnemyLanding
-        p.vy = 0; p.yf = 0;
+      // 原版 HandleEToBGCollision：脚下是被顶起的方块（$23）。只有蘑菇/1UP 走 ShroomM 才做 BG 碰撞检测；
+      // 星走 EnemyJump（只会重新落地再起跳），花走 RunPUSubs（完全没有 BG 碰撞），故都不适用
+      if (under === SMB.MT_BLANK_HIT && (p.type === 0 || p.type === 3)) {
+        const bb = bounceAt((p.x + 8) >> 4, ((p.y + 24) >> 4) - 2);
+        if (bb) bb.blanked = true;                  // 原版把方块缓冲该格写 $00，避免重复触发
+        bumpPowerUpAboveBlock(p);                   // 原版 SetStun；不给分、不播音效，并跳过落地与侧向判定
+      } else {
+        if (under !== 0 && !ENEMY_NONSOLID(under) && s8(p.vy) >= 0) {
+          p.y = (p.y & 0xf0) | 8;                    // 原版 EnemyLanding
+          p.vy = 0; p.yf = 0;
+        }
+        const ahead = probe(p.x + (p.dir === 1 ? 16 : 0), p.y + 20);
+        if (ahead !== 0 && !ENEMY_NONSOLID(ahead)) { p.xs = -p.xs; p.dir = -p.dir; }
+        if (p.y > 260 || p.x < S.camX - 64 || p.x > S.camX + 320) { powerups.splice(i, 1); continue; }
       }
-      const ahead = probe(p.x + (p.dir === 1 ? 16 : 0), p.y + 20);
-      if (ahead !== 0 && !ENEMY_NONSOLID(ahead)) { p.xs = -p.xs; p.dir = -p.dir; }
-      if (p.y > 260 || p.x < S.camX - 64 || p.x > S.camX + 320) { powerups.splice(i, 1); continue; }
     }
     // 与玩家接触（原版 PlayerEnemyCollision：偶数帧、state>=6、玩家在屏内、道具完全在屏内）
     if (p.state >= 0x80 || p.grow >= 5) {
@@ -550,17 +558,25 @@ function updatePowerUps() {
           p.x >= S.camX && p.x + 16 <= S.camX + 256) {
         const pb = playerBox();
         if (boxesHit(pb, [p.x + 2, p.y + 9, p.x + 14, p.y + 21])) {   // 道具包围盒 $03
-          // 原版：玩家从下方顶到道具 —— 道具弹起并反转方向，不会被收集
-          if (s8(P.vy) < 0 && pb[1] >= p.y + 15 && p.type !== 1) {
-            p.vy = 0xfc; p.yf = 0; p.yd = 0;
-            p.xs = -p.xs; p.dir = -p.dir;
-          } else {
-            collectPowerUp(p); powerups.splice(i, 1);
-          }
+          // 原版 ChkForPUpCollision（$d881）：道具 ID = $2e 时无条件 jmp HandlePowerUpCollision，
+          // 不看玩家竖直速度、不看接触方向 —— 从下方直接顶到同样是拾取，不会弹起或反向
+          collectPowerUp(p); powerups.splice(i, 1);
         }
       }
     }
   }
+}
+
+// 原版 SetStun（$e02f）：道具被顶起的方块弹到 —— 上移 2 像素、竖直速度 -3、方向改为远离玩家、1px/帧
+// 原版只写 Enemy_Y_Speed，不动 Enemy_Y_MoveForce / YMF_Dummy，这里同样保留 p.yf / p.yd
+// （道具站在地上时 yf 已被落地判定清零，差异仅在亚像素累加器上）
+function bumpPowerUpAboveBlock(p) {
+  p.state = (p.state & 0xf0) | 0x02;
+  p.y -= 2;
+  p.vy = 0xfd;                                      // 原版：水域为 $ff，本项目无水域
+  const right = p.x - P.x >= 0;                     // 原版 PlayerEnemyDiff：道具 X - 玩家 X
+  p.dir = right ? 1 : 2;                            // 原版 Enemy_MovingDir：1=右 2=左
+  p.xs = right ? 0x10 : 0xf0;                       // 原版 EnemyBGCXSpdData：$10 / $f0
 }
 
 function collectPowerUp(p) {
@@ -980,9 +996,13 @@ function drawPlayer() {
   // 火焰马里奥换色
   const spPal = P.status >= 2 ? [0x22, 0x37, 0x27, 0x16] : null;
   const hflip = P.facing !== 1;
+  // 原版 ChkForPlayerAttrib（$f0e9）：
+  //   GameEngineSubroutine == $0b（死亡）或 PlayerGfxOffset == $c8（大站立）
+  //       → 第 3、4 行都做「左块清 hflip/vflip、右块置 hflip」
+  //   PlayerGfxOffset ∈ {$50 蹲, $b8 小站立, $c0 变大中间帧} → 只做第 4 行
   const special = [];
-  if (offset === 0x50 || offset === 0xb8 || offset === 0xc0 || offset === 0xc8) special[3] = 1;
-  if (S.sub === 0x0b) special[2] = 1;
+  if (S.sub === 0x0b || offset === 0xc8) { special[2] = 1; special[3] = 1; }
+  else if (offset === 0x50 || offset === 0xb8 || offset === 0xc0) special[3] = 1;
   const sx = P.x - S.camX, sy = P.y;
   if (spPal) {
     const old = G.spPal[0].slice();
@@ -1039,10 +1059,11 @@ function drawEnemies() {
     const sx = e.x - S.camX, sy = e.y;
     if (sx < -24 || sx > 280) continue;
     if (e.flat) {
-      // 原版：踩扁的板栗仔用第三行图块，且纵向坐标先减 1
+      // 原版：踩扁的板栗仔用第三行图块，纵向坐标比行走时高 1 像素；
+      // MirrorEnemyGfx（$ec=4）对第三行做：左块垂直翻转，右块垂直+水平翻转
       const t = SMB.GOOMBA_FLAT;
-      G.blitSprite(sx, sy + 15, t[4], 3, false, false, false);
-      G.blitSprite(sx + 8, sy + 15, t[5], 3, false, false, false);
+      G.blitSprite(sx, sy + 15, t[4], 3, false, true, false);
+      G.blitSprite(sx + 8, sy + 15, t[5], 3, true, true, false);
       continue;
     }
     const t = SMB.GOOMBA_TILES;
@@ -1066,10 +1087,12 @@ function drawPowerUps() {
       attr = ((S.frame >> 1) & 3) | (p.prio ? 0x20 : 0);
     }
     const prio = p.prio;
+    // 原版 FlipPUpRightSide：只有花(type 1)与星(type 2)翻转右列，蘑菇/1UP 不翻转
+    const rh = (p.type === 1 || p.type === 2);
     G.blitSprite(sx, sy, t[0], attr & 3, false, false, prio);
-    G.blitSprite(sx + 8, sy, t[1], attr & 3, true, false, prio);
+    G.blitSprite(sx + 8, sy, t[1], attr & 3, rh, false, prio);
     G.blitSprite(sx, sy + 8, t[2], attr & 3, false, false, prio);
-    G.blitSprite(sx + 8, sy + 8, t[3], attr & 3, true, false, prio);
+    G.blitSprite(sx + 8, sy + 8, t[3], attr & 3, rh, false, prio);
   }
 }
 
@@ -1132,8 +1155,10 @@ function drawLives() {
   }
   if (S.timeUp) G.drawText('TIME UP', 12, 16, 2);
   // 屏幕中央的小马里奥
-  const tiles = SMB.PLAYER_GFX[23];
-  G.blitSpritePair(96, 88, tiles, 4, 0, false, false, null);
+  // 原版 DrawPlayer_Intermediate（$efa4）：IntermediatePlayerData 给出 Y=$58、X=$60、朝向 $01、属性 $00、4 行，
+  // PlayerGfxOffset = $b8（小站立）；画完后单独给第 4 行右侧精灵置 hflip（Sprite_Attributes+32 |= $40）
+  const tiles = SMB.PLAYER_GFX[0xb8 / 8];
+  G.blitSpritePair(0x60, 0x58, tiles, 4, 0, false, false, [undefined, undefined, undefined, 1]);
 }
 
 function render() {
