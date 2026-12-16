@@ -89,7 +89,7 @@ const S = {
   camX: 0, scrollLock: 0,
   sub: 8, timerControl: 0,
   score: 0, coins: 0, lives: 3, topScore: 0,
-  gameTimer: 400, gameTimerCtrl: 0, timeUp: false,
+  gameTimer: 400, gameTimerCtrl: 0,
   colorRotate: 0, colorRotateOff: 0,
   deathStarted: false, deathWait: 0,
   paused: false,
@@ -129,7 +129,7 @@ function resetLevel() {
   fireballs.length = 0; floaters.length = 0; chunksFx.length = 0;
   jumpCoins.length = 0; explosions.length = 0;
   S.camX = 0; S.scrollLock = 0; S.sub = 8; S.timerControl = 0;
-  S.gameTimer = 400; S.gameTimerCtrl = 0; S.timeUp = false;
+  S.gameTimer = 400; S.gameTimerCtrl = 0;
   S.deathStarted = false; S.deathWait = 0; S.paused = false;
   S.intervalCtrl = 0x14;
   resetPlayer();
@@ -861,13 +861,10 @@ function runGameTimer() {
   if (P.y >= 256) return;
   if (S.timerControl !== 0) return;
   if (S.gameTimerCtrl !== 0) return;      // 由 decrementTimers 按帧递减
-  if (S.gameTimer <= 0) {
-    S.timeUp = true;
-    killPlayer();
-    return;
-  }
   S.gameTimerCtrl = 0x18;
   S.gameTimer--;
+  // 计时器不再因归零杀死玩家：可以一直减到 -999，再减一次就回到 999
+  if (S.gameTimer < -999) S.gameTimer = 999;
 }
 
 function colorRotation() {
@@ -980,7 +977,10 @@ function drawHUD() {
   G.drawTileAt(0x29, 12, 3, 2);
   G.drawText(String(S.coins).padStart(2, '0'), 13, 3, 2);
   G.drawText('1-1', 19, 3, 2);
-  G.drawText(String(Math.max(0, S.gameTimer)).padStart(3, '0'), 26, 3, 2);
+  // 负数带负号并补满 3 位数字，整体右对齐到原来的 3 位位置
+  const tn = S.gameTimer;
+  const ts = tn < 0 ? '-' + String(-tn).padStart(3, '0') : String(tn).padStart(3, '0');
+  G.drawText(ts, 26 - (ts.length - 3), 3, 2);
 }
 
 function drawPlayer() {
@@ -1153,7 +1153,6 @@ function drawLives() {
   } else {
     G.drawText(String(n), 18, 14, 2);
   }
-  if (S.timeUp) G.drawText('TIME UP', 12, 16, 2);
   // 屏幕中央的小马里奥
   // 原版 DrawPlayer_Intermediate（$efa4）：IntermediatePlayerData 给出 Y=$58、X=$60、朝向 $01、属性 $00、4 行，
   // PlayerGfxOffset = $b8（小站立）；画完后单独给第 4 行右侧精灵置 hflip（Sprite_Attributes+32 |= $40）

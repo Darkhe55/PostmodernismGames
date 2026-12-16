@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>坦克大战 · 同一地形</title>
+<style>
+html,body{margin:0;padding:0;background:#000;color:#8e99ad;}
+body{display:flex;min-height:100vh;font-family:monospace;}
+#wrap{margin:auto;padding:12px 0;text-align:center;}
+canvas{display:block;margin:0 auto;background:#000;width:768px;max-width:96vw;aspect-ratio:256/240;image-rendering:crisp-edges;image-rendering:pixelated;}
+#help{margin-top:12px;font-size:12px;line-height:1.9;color:#77828f;}
+#help b{color:#d9e1f0;font-weight:normal;}
+</style>
+</head>
+<body>
+<div id="wrap">
+<canvas id="screen" width="256" height="240"></canvas>
+<div id="help">
+<b>方向键</b> 移动 / 选关 / 建造光标　<b>Z</b> 或 <b>J</b> 或 <b>空格</b> A 键　<b>X</b> 或 <b>K</b> B 键<br>
+<b>Enter</b> 或 <b>P</b> START（开始 / 暂停）　<b>Tab</b> SELECT（标题菜单换项）
+</div>
+</div>
+<script src="chr.js"></script>
+<script src="data.js"></script>
+<script src="gfx.js"></script>
+<script src="sound.js"></script>
+<script src="field.js"></script>
+<script src="battle.js"></script>
+<script src="combat.js"></script>
+<script src="screens.js"></script>
+<script src="tally.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
