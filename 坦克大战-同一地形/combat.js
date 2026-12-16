@@ -132,7 +132,9 @@ function bulletToTankImpact() {
       if (Invisible_Timer[x] !== 0) { Bullet_Status[y] = 0; continue; }
       Tank_Status[x] = 0x73;
       sndSet(SND.PLAYER_EXPLODE);
-      Player_Type[x] = 0;
+      // 本作设定：死亡不降武器等级，武器等级存在 Player_Type，这里不清零。
+      // Tank_Type[x] 仍要清零，否则 drawKillPoints 会取到错误图块；
+      // loadNewTank 会用 Tank_Type[x] = Player_Type[x] 把等级恢复回来。
       Tank_Type[x] = 0;
     }
   }
@@ -402,7 +404,8 @@ function battleLoop() {
 
 // ── ROM LevelEnd_Check ────────────────────────────────────────────
 function levelEndCheck() {
-  if (HQ_Status === 0 || (Player_Lives[0] + Player_Lives[1]) === 0) {
+  // 本作设定：生命数归零不算失败，只有基地被毁才结束本关
+  if (HQ_Status === 0) {
     GameOverStr_X = 0x70;
     GameOverStr_Y = 0xF0;
     GameOverScroll_Type = 0;

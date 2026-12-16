@@ -104,7 +104,7 @@ function stepState() {
         Level_Number++;
         if (Level_Number === 71) { Level_Number = 1; Level_Mode = 0; }
         if (Level_Number === 36) Level_Mode = 1;
-        if (Player_Lives[0] + Player_Lives[1] === 0 || HQ_Status !== 0x80) {
+        if (HQ_Status !== 0x80) {
           brickGameOverStart();
           gameState = ST_GAMEOVER;
         } else {

@@ -237,13 +237,6 @@ function loadAIStatus(x) {
   return AI_STATUS[idx];
 }
 
-// ROM Init_GameOver_Properties
-function initGameOverProps() {
-  GameOverStr_Timer = 0x0D;
-  GameOverStr_Y = 0xD8;
-  Frame_Counter = 0;
-}
-
 // ROM Explode_Handle
 function explodeHandle(x) {
   let st = (Tank_Status[x] - 1) & 0xFF;
@@ -256,17 +249,9 @@ function explodeHandle(x) {
   }
   Tank_Status[x] = 0;
   if (x >= 2) { Enemy_Counter--; return; }
+  // 本作设定：生命数归零不算失败，可以为负；死亡也不降武器等级（等级存在 Player_Type）。
   Player_Lives[x]--;
-  if (Player_Lives[x] !== 0) { makeRespawn(x); return; }
-  if (HQ_Status !== 0x80) return;
-  if (x === 1) {
-    if (Player_Lives[1] === 0) return;
-    GameOverScroll_Type = 3; GameOverStr_X = 0x20;
-  } else {
-    if (Player_Lives[0] === 0) return;
-    GameOverScroll_Type = 1; GameOverStr_X = 0xC0;
-  }
-  initGameOverProps();
+  makeRespawn(x);
 }
 
 // ROM Ice_Detect：标记坦克占据的图块 bit7，并检测玩家脚下是否冰面
@@ -413,13 +398,18 @@ function playSndMove() {
   }
 }
 
-// ROM Draw_Player_Lives（本作只有 1P）
+// ROM Draw_Player_Lives（本作只有 1P）。ROM 把负数钳成 0；本作设定允许生命数为负，
+// 所以负数原样显示：负号写在数字左侧，整串右对齐到第 30 列（与 ROM 的前导零跳过一致）。
 function drawPlayerLives() {
   writeTiles(NT, [TILE_LIFE_ICON], 29, 18);
-  let v = Player_Lives[0] - 1;
-  if (v < 0) v = 0;
-  byteToNumString(v);
-  writeNumStr(NT, Num_String, 1, 0x19, 18, DIGIT_TILE_BASE, 1);
+  const v = Player_Lives[0] - 1;
+  byteToNumString(v < 0 ? -v : v);
+  const digits = [];
+  if (Num_String[5] !== 0) digits.push(Num_String[5]);
+  digits.push(Num_String[6]);
+  const col = 31 - digits.length;
+  if (v < 0) writeTiles(NT, [NES_TILE_OVERRIDE['-']], col - 1, 18);
+  for (let i = 0; i < digits.length; i++) writeTiles(NT, [digits[i] + DIGIT_TILE_BASE], col + i, 18);
 }
 
 // ROM Swap_Pal_Colors：水面调色板每 32 帧交替
