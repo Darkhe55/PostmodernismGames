@@ -125,8 +125,9 @@ function drawNTLayer(target, nt, dy) {
 
 // scroll：0 表示完整显示 nt；240 表示完整显示 nt2（ROM 竖向滚动换名表）
 function renderBackground(nt, nt2, scroll) {
-  bgCtx.fillStyle = '#000000';
-  bgCtx.fillRect(0, 0, NES_W, NES_H);
+  // 必须用 clearRect：NES 背景色索引 0 是透明的，behind 精灵（森林下的坦克）
+  // 要透过森林缝隙显示出来；整块填黑会把它们连同碰撞体积一起盖掉。
+  bgCtx.clearRect(0, 0, NES_W, NES_H);
   if (!chrReady) return;
   if (!nt2 || !scroll) { drawNTLayer(bgCtx, nt, 0); return; }
   drawNTLayer(bgCtx, nt, -scroll);

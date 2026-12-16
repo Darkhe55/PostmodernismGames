@@ -223,8 +223,12 @@ function relationToByte(v) { return v > 0 ? 1 : (v < 0 ? 0xFF : 0); }
 
 // ROM Load_AI_Status
 function loadAIStatus(x) {
-  const fx = relationToByte(AI_X_Aim - Tank_X[x]) + 1;
-  const fy = relationToByte(AI_Y_Aim - Tank_Y[x]) + 1;
+  // ROM：Relation_To_Byte 返回 $FF 后 CLC / ADC #1 在 8 位下回绕成 $00，
+  // 所以 fx / fy 只会是 0 / 1 / 2。这里必须掩回 8 位，否则 $FF+1 = 256 会让
+  // AI_STATUS[idx] 取到 undefined，写进 Uint8Array 变成 0 —— 坦克会瞬间消失：
+  // 不爆炸、不减敌人数、也没有碰撞体积。
+  const fx = (relationToByte(AI_X_Aim - Tank_X[x]) + 1) & 0xFF;
+  const fy = (relationToByte(AI_Y_Aim - Tank_Y[x]) + 1) & 0xFF;
   let idx = fy * 3 + fx;
   let second;
   if (x >= 2) second = (getRandomA() & 1) !== 0;
