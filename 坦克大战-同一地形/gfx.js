@@ -110,7 +110,11 @@ function drawNTLayer(target, nt, dy) {
     const attrRow = ATTR_BASE + ((ty >> 2) << 3);
     const shiftY = (ty & 2) ? 4 : 0;
     for (let tx = 0; tx < NTW; tx++) {
-      const tile = nt[rowBase + tx] & 0x7F;   // bit7 是「坦克占据」标记，不参与显示
+      // bit7 是「坦克占据」标记：ROM 每帧由 HideHiBit_Under_Tank 清掉后才送 PPU，
+      // 所以地形图块显示时要掩掉。但基地图块 $C8-$CF 与 HUD 旗帜 $FC/$FD 的索引
+      // 本身就带 bit7，掩掉会显示成字母（H/J/I/K 之类），必须原样保留。
+      const raw = nt[rowBase + tx];
+      const tile = (raw & 0x80) && raw < 0xC8 ? raw & 0x7F : raw;
       if (tile === 0) continue;
       const a = nt[attrRow + (tx >> 2)];
       const pal = (a >> (shiftY + ((tx & 2) ? 2 : 0))) & 3;
@@ -156,8 +160,16 @@ function drawSprEntry(s) {
   ctx.drawImage(getTileCanvas(bank + (s.tile | 1), s.pal, true), s.x, s.y + 8);
 }
 
+// 背景缓存上一次渲染所用的参数。名称表或滚动量一变就必须重画：
+// 只靠 bgDirty 的话，标题滚动阶段（每帧只改 viewScroll）不会触发重画，
+// 背景会停在滚动起点那帧——即空的 NT——于是整屏只剩精灵。
+let lastBGNT = null, lastBGNT2 = null, lastBGScroll = -1;
+
 function renderFrame(nt, nt2, scroll) {
-  if (bgDirty) { renderBackground(nt, nt2, scroll); bgDirty = false; }
+  if (bgDirty || nt !== lastBGNT || nt2 !== lastBGNT2 || scroll !== lastBGScroll) {
+    renderBackground(nt, nt2, scroll);
+    if (chrReady) { bgDirty = false; lastBGNT = nt; lastBGNT2 = nt2; lastBGScroll = scroll; }
+  }
   ctx.fillStyle = '#000000';
   ctx.fillRect(0, 0, NES_W, NES_H);
   for (let i = sprList.length - 1; i >= 0; i--) if (sprList[i].behind) drawSprEntry(sprList[i]);

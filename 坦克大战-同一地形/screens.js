@@ -83,7 +83,10 @@ function titleLoopInit() {
 function titleLoopStep() {
   if ((Frame_Counter & 3) === 0) Track_Pos[0] ^= 4;
   tanksStatusHandle();
-  if (Joypad1_Differ[0] & BTN_SELECT) { CursorPos++; Seconds_Counter = 0; }
+  // ROM 只用 SELECT 移动光标；这里额外兼容方向键 / WASD 的上下键
+  const d = Joypad1_Differ[0];
+  if (d & (BTN_SELECT | BTN_DOWN)) { CursorPos++; Seconds_Counter = 0; }
+  else if (d & BTN_UP) { CursorPos--; if (CursorPos < 0) CursorPos = TITLE_ITEMS.length - 1; Seconds_Counter = 0; }
   if (CursorPos >= TITLE_ITEMS.length) CursorPos = 0;
   Tank_Y[0] = TITLE_ITEMS[CursorPos].cursorY;
   if (Seconds_Counter === 10 && Construction_Flag === 0) return 1;

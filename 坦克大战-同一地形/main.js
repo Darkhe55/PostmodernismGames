@@ -143,6 +143,7 @@ function draw() { renderFrame(viewNT, viewNT2, viewScroll); }
 // ── 键盘（方向键 = 十字键，A = Z/J/空格，B = X/K，START = Enter/P，SELECT = Tab）
 const KEYMAP = {
   ArrowUp: BTN_UP, ArrowDown: BTN_DOWN, ArrowLeft: BTN_LEFT, ArrowRight: BTN_RIGHT,
+  KeyW: BTN_UP, KeyS: BTN_DOWN, KeyA: BTN_LEFT, KeyD: BTN_RIGHT,
   KeyZ: BTN_A, KeyJ: BTN_A, Space: BTN_A,
   KeyX: BTN_B, KeyK: BTN_B,
   Enter: BTN_START, KeyP: BTN_START,

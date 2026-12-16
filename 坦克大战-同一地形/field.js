@@ -151,7 +151,8 @@ function drawTSABlock(nt, block, px, py) {
   const pal = TSA_PAL[b];
   const q = ((ty & 2) ? 2 : 0) + ((tx & 2) ? 1 : 0);
   const mask = [0xFC, 0xF3, 0xCF, 0x3F][q];
-  const ai = ATTR_BASE + ((ty & 3) << 3) + (tx >> 2);
+  // ROM TSA_Pal_Ops：属性字节序号 = ((Y*2) & $F8) + (X>>2) = (Y>>2)*8 + (X>>2)
+  const ai = ATTR_BASE + ((ty >> 2) << 3) + (tx >> 2);
   nt[ai] = (nt[ai] & mask) | ((pal * 0x55) & (~mask & 0xFF));
   const t = TSA[b];
   const bx = tx & 0xFE, by = ty & 0xFE;
