@@ -1,7 +1,7 @@
 /* games_snake.js — 贪吃蛇的三个改造版本
- * 1) snake-ai     ：AI 控蛇、玩家控食物；AI 出错率从 50% 逐步降到 0，只有把蛇喂到占满屏幕才算赢
+ * 1) snake-ai     ：AI 控蛇、玩家控食物；AI 出错率从 50% 逐步降到 0；把蛇喂到咬自己或占满屏幕都算赢
  * 2) snake-poison ：毒食物缩短一格；长度 2 格以内必出普通食物、3 格随机、4 格及以上必出毒；四周无墙（循环地图）
- * 3) snake-evade  ：食物会躲玩家，移速与玩家一致，每步都往离蛇头最远处走（不犯错，设计上追不上）
+ * 3) snake-evade  ：食物会躲玩家，移速与玩家一致，每步都往离蛇头最远处走（不犯错，设计上追不上）；四周无墙（循环地图）
  * 四个动作键：左 / 右 / 下 / rotate（当「上」用）。
  */
 (function (g) {
@@ -91,7 +91,7 @@
       function snakeStep() {
         var mv = chooseMove();
         if (!mv) {
-          // 无路可走：只能硬着头皮咬自己 —— 不算赢，游戏继续（胜利只看占满屏幕）
+          // 无路可走：咬到自己 —— 玩家胜利（另一种胜利是蛇身占满屏幕）
           var head = body[0];
           var tries = [dir, [dir[1], -dir[0]], [-dir[1], dir[0]], [-dir[0], -dir[1]]];
           for (var i = 0; i < 4; i++) {
@@ -100,7 +100,8 @@
               body.unshift({ r: r, c: c }); body.pop(); break;
             }
           }
-          ctx.beep(180, 120, 1);
+          api.won = true;
+          ctx.beep(180, 400, 1);
           return;
         }
         dir = mv.d;
@@ -250,32 +251,38 @@
         var p = free[(rand() * free.length) | 0];
         food = { r: p[0], c: p[1] };
       }
+      // 循环地图上的距离（没有墙：上下左右都能绕过去）
+      function wrapDist(r1, c1, r2, c2) {
+        var dr = Math.abs(r1 - r2), dc = Math.abs(c1 - c2);
+        if (dr > H - dr) dr = H - dr;
+        if (dc > W - dc) dc = W - dc;
+        return dr + dc;
+      }
       // 食物与蛇头距离不超过 3 格时才动，且每步只走一格 —— 与玩家同速；
       // 每一步都挑离蛇头最远的方向，从不犯错：默认设计就是追不上
       function foodStep() {
         if (!food) return;
         var head = body[0];
-        var d = Math.abs(head.r - food.r) + Math.abs(head.c - food.c);
-        if (d > 3) return;
+        if (wrapDist(head.r, head.c, food.r, food.c) > 3) return;
         var opts = [], i, r, c;
         for (i = 0; i < 4; i++) {
-          r = food.r + DIRS[i][0]; c = food.c + DIRS[i][1];
-          if (r < 0 || r >= H || c < 0 || c >= W) continue;
+          r = (food.r + DIRS[i][0] + H) % H;
+          c = (food.c + DIRS[i][1] + W) % W;
           if (hasCell(body, r, c, false)) continue;
           opts.push({ r: r, c: c });
         }
         if (!opts.length) return;
         var best = null, bestD = -1;
         for (var k = 0; k < opts.length; k++) {
-          var nd = Math.abs(head.r - opts[k].r) + Math.abs(head.c - opts[k].c);
+          var nd = wrapDist(head.r, head.c, opts[k].r, opts[k].c);
           if (nd > bestD) { bestD = nd; best = opts[k]; }
         }
         if (best) { food.r = best.r; food.c = best.c; }
       }
       function snakeStep() {
         var head = body[0];
-        var r = head.r + dir[0], c = head.c + dir[1];
-        if (r < 0 || r >= H || c < 0 || c >= W || hasCell(body, r, c, true)) {
+        var r = (head.r + dir[0] + H) % H, c = (head.c + dir[1] + W) % W;      // 四周无墙：循环地图
+        if (hasCell(body, r, c, true)) {                                         // 只有咬到自己才算输
           api.over = true; ctx.beep(180, 400, 1); return;
         }
         body.unshift({ r: r, c: c });
