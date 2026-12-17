@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#141311">
+<link rel="icon" href="data:,">
+<title>点阵方块掌机 · E-23 PLUS MARK II 96 in 1</title>
+<style>
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #12110f; }
+  body {
+    background: radial-gradient(120% 85% at 50% 36%, #2c2a25 0%, #1b1916 52%, #0b0a09 100%);
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
+  }
+  /* 舞台：固定 380×722 逻辑尺寸（屏幕主体版），由 main.js 按窗口等比缩放并居中，永不出现滚动条 */
+  #stage { position: fixed; left: 0; top: 0; width: 380px; height: 722px; transform-origin: 0 0; will-change: transform; }
+  .e23-device {
+    position: relative; width: 380px; height: 722px;
+    filter: drop-shadow(0 20px 26px rgba(0, 0, 0, 0.55)) drop-shadow(0 4px 6px rgba(0, 0, 0, 0.35));
+  }
+  .e23-device > svg.e23-body { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+  .e23-device .e23-lcdframe { position: absolute; pointer-events: none; overflow: hidden; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script src="core.js"></script>
+<script src="lcd.js"></script>
+<script src="snd.js"></script>
+<script src="input.js"></script>
+<script src="shell.js"></script>
+<script src="gfx.js"></script>
+<script src="games.js"></script>
+<script src="games_tetris.js"></script>
+<script src="games_snake.js"></script>
+<script src="games_invaders.js"></script>
+<script src="games_press.js"></script>
+<script src="games_brick.js"></script>
+<script src="games_tank.js"></script>
+<script src="games_race.js"></script>
+<script src="remix.js"></script>
+<script src="main.js"></script>
+</body>
+</html>
