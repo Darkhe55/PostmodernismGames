@@ -368,7 +368,9 @@ function loadNewTank(x) {
 function respawnHandle() {
   if (Respawn_Timer !== 0) { Respawn_Timer--; return; }
   if (Enemy_Reinforce_Count === 0) return;
-  let counter = TanksOnScreen - 1;
+  // ROM：LDA TanksOnScreen / STA Counter，从 TanksOnScreen 起逐槽下扫，Counter 减到 1 时停手。
+  // 1P 的 TanksOnScreen = 5，因此敌方槽位是 5 / 4 / 3 / 2 共 4 辆（ROM 注释：screen can have 4 enemies）。
+  let counter = TanksOnScreen;
   for (;;) {
     if (Tank_Status[counter] === 0) {
       Respawn_Timer = Respawn_Delay;
